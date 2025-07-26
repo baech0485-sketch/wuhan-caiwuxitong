@@ -1,6 +1,23 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* 全局样式重置 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+#__next {
+  height: 100%;
+}
  
 @layer base {
   :root {
@@ -72,6 +89,9 @@
   }
   body {
     @apply bg-background text-foreground;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: 100vh !important;
   }
 }
 

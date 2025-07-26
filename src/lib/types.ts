@@ -117,3 +117,14 @@ export interface PaginatedResponse<T> {
     hasPrev: boolean;
   };
 }
+
+// 认证相关类型
+export interface AuthState {
+  isAuthenticated: boolean;
+  loading: boolean;
+}
+
+export interface AuthContextType extends AuthState {
+  login: (accessCode: string) => Promise<boolean>;
+  logout: () => void;
+}
