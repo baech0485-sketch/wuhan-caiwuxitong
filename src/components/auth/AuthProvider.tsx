@@ -38,26 +38,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // 登录函数
   const login = useCallback(async (accessCode: string): Promise<boolean> => {
     setLoading(true);
-    
-    // 添加最小延迟以提供视觉反馈（减少到150ms）
+
+    // 减少延迟以提升用户体验
     const startTime = Date.now();
-    
+
     try {
       if (accessCode === VALID_ACCESS_CODE) {
         // 生成简单token并存储
         const token = btoa(accessCode);
         localStorage.setItem(AUTH_STORAGE_KEY, token);
+
+        // 先设置认证状态，再处理延迟
         setIsAuthenticated(true);
-        
-        // 确保最小延迟用于提供用户反馈
+
+        // 最小延迟减少到50ms，仅用于视觉反馈
         const elapsed = Date.now() - startTime;
-        if (elapsed < 150) {
-          await new Promise(resolve => setTimeout(resolve, 150 - elapsed));
+        if (elapsed < 50) {
+          await new Promise(resolve => setTimeout(resolve, 50 - elapsed));
         }
-        
+
         return true;
       } else {
-        // 错误情况稍微延长一点以防暴力破解
+        // 错误情况保持较长延迟以防暴力破解
         const elapsed = Date.now() - startTime;
         if (elapsed < 200) {
           await new Promise(resolve => setTimeout(resolve, 200 - elapsed));
