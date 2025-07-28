@@ -165,14 +165,14 @@ export async function POST(request: NextRequest) {
       await operationHistoryCollection.insertOne({
         operation: '新增交易',
         timestamp: new Date(),
-        details: {
+        details: JSON.stringify({
           transactionId: result.insertedId.toString(),
           type: body.type === 'income' ? '收入' : '支出',
           amount: body.amount,
           content: body.content,
           registrant: body.registrant,
           date: new Date(body.date).toISOString().split('T')[0]
-        },
+        }),
         __v: 0
       });
     } catch (historyError) {
@@ -274,14 +274,14 @@ export async function DELETE(request: NextRequest) {
       await operationHistoryCollection.insertOne({
         operation: '删除交易',
         timestamp: new Date(),
-        details: {
+        details: JSON.stringify({
           transactionId: existingRecord._id.toString(),
           type: existingRecord.type === 'income' ? '收入' : '支出',
           amount: existingRecord.amount,
           content: existingRecord.content,
           registrant: existingRecord.registrant,
           date: existingRecord.date.toISOString().split('T')[0]
-        },
+        }),
         __v: 0
       });
     } catch (historyError) {

@@ -30,46 +30,80 @@ export async function GET(request: NextRequest) {
     const { db } = await connectToDatabase();
     const collection = db.collection('operationhistories');
 
-    // 构建查询条件
+    // 构建查询条件 - 支持多种字段名称
     const filter: any = {};
     if (type && type !== 'all') {
-      filter.type = type;
+      // 支持多种可能的操作类型字段
+      filter.$or = [
+        { operation: type },
+        { type: type },
+        { action: type }
+      ];
     }
 
     // 获取总数
     const total = await collection.countDocuments(filter);
 
-    // 获取分页数据
+    // 获取分页数据 - 支持多种时间字段排序
     const logs = await collection
       .find(filter)
-      .sort({ date: -1 }) // 按日期倒序
+      .sort({
+        timestamp: -1,  // 优先按timestamp排序
+        date: -1,       // 其次按date排序
+        _id: -1         // 最后按_id排序
+      })
       .skip(skip)
       .limit(limit)
       .toArray();
 
-    // 转换数据格式
+    // 转换数据格式 - 支持多种字段组合
     const displayLogs: OperationLogDisplay[] = logs.map(log => {
       let parsedDetails = null;
-      try {
-        // 尝试解析details字段
-        parsedDetails = JSON.parse(log.details);
-      } catch (error) {
-        // 如果解析失败，保持原始字符串
-        parsedDetails = log.details;
+
+      // 尝试解析details字段
+      if (log.details) {
+        try {
+          if (typeof log.details === 'string') {
+            parsedDetails = JSON.parse(log.details);
+          } else {
+            parsedDetails = log.details;
+          }
+        } catch (error) {
+          parsedDetails = log.details;
+        }
+      }
+
+      // 确定操作类型 - 支持多种字段名称
+      const operationType = log.operation || log.type || log.action || '未知操作';
+
+      // 确定时间 - 支持多种时间字段
+      let dateValue = new Date().toISOString();
+      if (log.timestamp) {
+        dateValue = log.timestamp.toISOString();
+      } else if (log.date) {
+        dateValue = log.date.toISOString();
+      } else if (log.createdAt) {
+        dateValue = log.createdAt.toISOString();
       }
 
       return {
         _id: log._id.toString(),
-        type: log.type,
-        date: log.date.toISOString(),
-        details: log.details,
+        type: operationType,
+        date: dateValue,
+        details: typeof log.details === 'object' ? JSON.stringify(log.details) : (log.details || ''),
         parsedDetails,
-        __v: log.__v
+        __v: log.__v || 0
       };
     });
 
-    // 获取所有操作类型用于筛选
-    const types = await collection.distinct('type');
+    // 获取所有操作类型用于筛选 - 支持多种字段
+    const operationTypes = await collection.distinct('operation');
+    const typeTypes = await collection.distinct('type');
+    const actionTypes = await collection.distinct('action');
+
+    // 合并所有可能的操作类型
+    const allTypes = [...new Set([...operationTypes, ...typeTypes, ...actionTypes])].filter(Boolean);
+    const types = allTypes;
 
     const response = {
       logs: displayLogs,

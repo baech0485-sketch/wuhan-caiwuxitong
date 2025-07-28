@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>操作历史调试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .log { margin: 10px 0; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        .error { background-color: #ffe6e6; }
+        .success { background-color: #e6ffe6; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>操作历史调试工具</h1>
+    
+    <div>
+        <button onclick="checkOperationLogs()">检查操作历史</button>
+        <button onclick="checkTransactions()">检查交易记录</button>
+        <button onclick="testCreateTransaction()">测试创建交易</button>
+        <button onclick="checkDatabaseFields()">检查数据库字段结构</button>
+        <button onclick="checkAllOperationLogs()">检查所有操作记录</button>
+    </div>
+    
+    <div id="results"></div>
+
+    <script>
+        async function checkOperationLogs() {
+            const results = document.getElementById('results');
+            results.innerHTML = '<div class="log">正在查询操作历史...</div>';
+            
+            try {
+                const response = await fetch('/api/operation-logs?page=1&limit=20');
+                const data = await response.json();
+                
+                if (data.success) {
+                    let html = `<div class="log success">
+                        <h3>操作历史查询成功</h3>
+                        <p>总记录数: ${data.data.pagination.total}</p>
+                        <p>当前页记录数: ${data.data.logs.length}</p>
+                        <p>可用操作类型: ${data.data.availableTypes.join(', ')}</p>
+                    </div>`;
+                    
+                    data.data.logs.forEach((log, index) => {
+                        html += `<div class="log">
+                            <h4>记录 ${index + 1}</h4>
+                            <p><strong>操作类型:</strong> ${log.type}</p>
+                            <p><strong>时间:</strong> ${new Date(log.date).toLocaleString()}</p>
+                            <p><strong>详细信息:</strong></p>
+                            <pre>${JSON.stringify(log.parsedDetails || log.details, null, 2)}</pre>
+                        </div>`;
+                    });
+                    
+                    results.innerHTML = html;
+                } else {
+                    results.innerHTML = `<div class="log error">查询失败: ${data.message}</div>`;
+                }
+            } catch (error) {
+                results.innerHTML = `<div class="log error">请求失败: ${error.message}</div>`;
+            }
+        }
+        
+        async function checkTransactions() {
+            const results = document.getElementById('results');
+            results.innerHTML = '<div class="log">正在查询交易记录...</div>';
+            
+            try {
+                const response = await fetch('/api/transactions?page=1&limit=10&sortBy=date&sortOrder=desc');
+                const data = await response.json();
+                
+                if (data.success) {
+                    let html = `<div class="log success">
+                        <h3>交易记录查询成功</h3>
+                        <p>总记录数: ${data.pagination.total}</p>
+                    </div>`;
+                    
+                    data.data.forEach((transaction, index) => {
+                        html += `<div class="log">
+                            <h4>交易 ${index + 1}</h4>
+                            <p><strong>类型:</strong> ${transaction.type === 'income' ? '收入' : '支出'}</p>
+                            <p><strong>金额:</strong> ¥${transaction.amount}</p>
+                            <p><strong>内容:</strong> ${transaction.content}</p>
+                            <p><strong>登记员:</strong> ${transaction.registrant}</p>
+                            <p><strong>日期:</strong> ${new Date(transaction.date).toLocaleString()}</p>
+                            <p><strong>交易ID:</strong> ${transaction._id}</p>
+                        </div>`;
+                    });
+                    
+                    results.innerHTML = html;
+                } else {
+                    results.innerHTML = `<div class="log error">查询失败: ${data.message}</div>`;
+                }
+            } catch (error) {
+                results.innerHTML = `<div class="log error">请求失败: ${error.message}</div>`;
+            }
+        }
+        
+        async function testCreateTransaction() {
+            const results = document.getElementById('results');
+            results.innerHTML = '<div class="log">正在测试创建交易...</div>';
+
+            const testData = {
+                type: 'income',
+                amount: 100.50,
+                date: new Date().toISOString(),
+                content: '测试收入记录',
+                registrant: '测试员'
+            };
+
+            try {
+                const response = await fetch('/api/transactions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(testData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    results.innerHTML = `<div class="log success">
+                        <h3>测试交易创建成功</h3>
+                        <pre>${JSON.stringify(data.data, null, 2)}</pre>
+                        <p>现在检查操作历史是否有记录...</p>
+                    </div>`;
+
+                    // 等待一秒后检查操作历史
+                    setTimeout(checkOperationLogs, 1000);
+                } else {
+                    results.innerHTML = `<div class="log error">创建失败: ${data.message}</div>`;
+                }
+            } catch (error) {
+                results.innerHTML = `<div class="log error">请求失败: ${error.message}</div>`;
+            }
+        }
+
+        async function checkDatabaseFields() {
+            const results = document.getElementById('results');
+            results.innerHTML = '<div class="log">正在检查数据库字段结构...</div>';
+
+            try {
+                // 创建一个特殊的API来检查数据库字段
+                const response = await fetch('/api/debug-operation-fields');
+                const data = await response.json();
+
+                if (data.success) {
+                    let html = `<div class="log success">
+                        <h3>数据库字段结构分析</h3>
+                        <p>总记录数: ${data.data.totalRecords}</p>
+                        <p>字段统计:</p>
+                        <pre>${JSON.stringify(data.data.fieldStats, null, 2)}</pre>
+                        <p>样本记录:</p>
+                    </div>`;
+
+                    data.data.sampleRecords.forEach((record, index) => {
+                        html += `<div class="log">
+                            <h4>样本记录 ${index + 1}</h4>
+                            <p><strong>字段:</strong> ${Object.keys(record).join(', ')}</p>
+                            <pre>${JSON.stringify(record, null, 2)}</pre>
+                        </div>`;
+                    });
+
+                    results.innerHTML = html;
+                } else {
+                    results.innerHTML = `<div class="log error">检查失败: ${data.message}</div>`;
+                }
+            } catch (error) {
+                results.innerHTML = `<div class="log error">请求失败: ${error.message}</div>`;
+            }
+        }
+
+        async function checkAllOperationLogs() {
+            const results = document.getElementById('results');
+            results.innerHTML = '<div class="log">正在检查所有操作记录（不分页）...</div>';
+
+            try {
+                const response = await fetch('/api/operation-logs?page=1&limit=1000');
+                const data = await response.json();
+
+                if (data.success) {
+                    let html = `<div class="log success">
+                        <h3>所有操作记录检查</h3>
+                        <p>API返回记录数: ${data.data.logs.length}</p>
+                        <p>分页信息总数: ${data.data.pagination.total}</p>
+                        <p>可用操作类型: ${data.data.availableTypes.join(', ')}</p>
+                    </div>`;
+
+                    // 按日期分组显示
+                    const groupedByDate = {};
+                    data.data.logs.forEach(log => {
+                        const date = new Date(log.date).toDateString();
+                        if (!groupedByDate[date]) {
+                            groupedByDate[date] = [];
+                        }
+                        groupedByDate[date].push(log);
+                    });
+
+                    Object.keys(groupedByDate).sort().reverse().forEach(date => {
+                        html += `<div class="log">
+                            <h4>${date} (${groupedByDate[date].length} 条记录)</h4>`;
+
+                        groupedByDate[date].forEach((log, index) => {
+                            html += `<p>${index + 1}. ${log.type} - ${new Date(log.date).toLocaleTimeString()}</p>`;
+                        });
+
+                        html += `</div>`;
+                    });
+
+                    results.innerHTML = html;
+                } else {
+                    results.innerHTML = `<div class="log error">查询失败: ${data.message}</div>`;
+                }
+            } catch (error) {
+                results.innerHTML = `<div class="log error">请求失败: ${error.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
