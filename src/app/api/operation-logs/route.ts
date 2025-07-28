@@ -102,7 +102,8 @@ export async function GET(request: NextRequest) {
     const actionTypes = await collection.distinct('action');
 
     // 合并所有可能的操作类型
-    const allTypes = [...new Set([...operationTypes, ...typeTypes, ...actionTypes])].filter(Boolean);
+    const combinedTypes = operationTypes.concat(typeTypes).concat(actionTypes);
+    const allTypes = Array.from(new Set(combinedTypes)).filter(Boolean);
     const types = allTypes;
 
     const response = {

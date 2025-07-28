@@ -53,7 +53,7 @@ export interface OperationHistory {
   operation: string;
   timestamp: Date;
   userId?: string;
-  details?: Record<string, any>;
+  details?: string | Record<string, any>; // 支持字符串和对象类型
   __v: number;
 }
 

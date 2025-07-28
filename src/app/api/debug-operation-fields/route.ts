@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
         .map(record => record[field]);
       
       if (values.length > 0) {
-        const uniqueValues = [...new Set(values)];
+        const uniqueValues = Array.from(new Set(values));
         operationFieldStats[field] = {
           count: values.length,
           uniqueValues: uniqueValues,
