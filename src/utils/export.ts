@@ -1,5 +1,104 @@
 import { TransactionDisplay } from '@/lib/types';
 
+// Tauri API类型定义
+declare global {
+  interface Window {
+    __TAURI__?: {
+      dialog: {
+        save: (options?: { defaultPath?: string; filters?: Array<{ name: string; extensions: string[] }> }) => Promise<string | null>;
+      };
+      fs: {
+        writeTextFile: (path: string, contents: string) => Promise<void>;
+        writeBinaryFile: (path: string, contents: Uint8Array) => Promise<void>;
+      };
+    };
+  }
+}
+
+// Tauri环境检测和文件保存工具
+class TauriFileHelper {
+  // 检测是否在Tauri环境中
+  static isTauriEnvironment(): boolean {
+    return typeof window !== 'undefined' && window.__TAURI__ !== undefined;
+  }
+
+  // 使用Tauri API保存文件
+  static async saveFile(blob: Blob, defaultFilename: string): Promise<void> {
+    if (!this.isTauriEnvironment()) {
+      throw new Error('Not in Tauri environment');
+    }
+
+    try {
+      const tauri = window.__TAURI__!;
+
+      // 获取文件扩展名
+      const ext = defaultFilename.split('.').pop() || 'txt';
+
+      // 显示保存对话框
+      const filePath = await tauri.dialog.save({
+        defaultPath: defaultFilename,
+        filters: [{
+          name: this.getFileTypeLabel(ext),
+          extensions: [ext]
+        }]
+      });
+
+      if (!filePath) {
+        // 用户取消了保存
+        return;
+      }
+
+      // 读取Blob内容
+      const arrayBuffer = await blob.arrayBuffer();
+      const uint8Array = new Uint8Array(arrayBuffer);
+
+      // 使用Tauri API写入文件
+      await tauri.fs.writeBinaryFile(filePath, uint8Array);
+
+      console.log('文件已保存:', filePath);
+    } catch (error) {
+      console.error('Tauri保存文件失败:', error);
+      throw new Error(`保存文件失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    }
+  }
+
+  // 获取文件类型标签
+  static getFileTypeLabel(ext: string): string {
+    const labels: Record<string, string> = {
+      'csv': 'CSV文件',
+      'xls': 'Excel文件',
+      'json': 'JSON文件',
+      'pdf': 'PDF文件',
+      'txt': '文本文件'
+    };
+    return labels[ext.toLowerCase()] || '文件';
+  }
+
+  // 浏览器环境下载（降级方案）
+  static browserDownload(blob: Blob, filename: string): void {
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  // 统一的文件保存接口（自动选择Tauri或浏览器方式）
+  static async saveFileUniversal(blob: Blob, filename: string): Promise<void> {
+    if (this.isTauriEnvironment()) {
+      await this.saveFile(blob, filename);
+    } else {
+      this.browserDownload(blob, filename);
+    }
+  }
+}
+
+
+
 // PDF导出工具类
 export class PDFExporter {
   static async exportTransactions(transactions: TransactionDisplay[], filename?: string) {
@@ -110,7 +209,7 @@ export class PDFExporter {
 
 // CSV导出工具类
 export class CSVExporter {
-  static exportTransactions(transactions: TransactionDisplay[], filename?: string) {
+  static async exportTransactions(transactions: TransactionDisplay[], filename?: string) {
     const headers = [
       'ID',
       '类型',
@@ -142,18 +241,13 @@ export class CSVExporter {
     const BOM = '\uFEFF';
     const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
     
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', filename || `财务记录_${new Date().toLocaleDateString('zh-CN')}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(///g, '-')}.csv`;
+
+    // 使用统一的保存接口
+    await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
   }
 
-  static exportStatsSummary(stats: any, filename?: string) {
+  static async exportStatsSummary(stats: any, filename?: string) {
     const headers = ['指标', '数值', '说明'];
     
     const rows = [
@@ -178,21 +272,16 @@ export class CSVExporter {
     const BOM = '\uFEFF';
     const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
     
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', filename || `财务统计_${new Date().toLocaleDateString('zh-CN')}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const defaultFilename = filename || `财务统计_${new Date().toLocaleDateString('zh-CN').replace(///g, '-')}.csv`;
+
+    // 使用统一的保存接口
+    await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
   }
 }
 
 // Excel导出工具类（使用简单的HTML表格方式）
 export class ExcelExporter {
-  static exportTransactions(transactions: TransactionDisplay[], filename?: string) {
+  static async exportTransactions(transactions: TransactionDisplay[], filename?: string) {
     const headers = [
       'ID', '类型', '金额', '日期', '内容描述', '登记员', '时间戳', '包含支付凭证', '包含聊天记录'
     ];
@@ -254,21 +343,16 @@ export class ExcelExporter {
 
     const blob = new Blob([htmlContent], { type: 'application/vnd.ms-excel;charset=utf-8' });
     
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', filename || `财务记录_${new Date().toLocaleDateString('zh-CN')}.xls`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(///g, '-')}.xls`;
+
+    // 使用统一的保存接口
+    await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
   }
 }
 
 // JSON导出工具类
 export class JSONExporter {
-  static exportTransactions(transactions: TransactionDisplay[], filename?: string) {
+  static async exportTransactions(transactions: TransactionDisplay[], filename?: string) {
     const exportData = {
       exportTime: new Date().toISOString(),
       totalCount: transactions.length,
@@ -293,15 +377,10 @@ export class JSONExporter {
     const jsonContent = JSON.stringify(exportData, null, 2);
     const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' });
     
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', filename || `财务记录_${new Date().toLocaleDateString('zh-CN')}.json`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(///g, '-')}.json`;
+
+    // 使用统一的保存接口
+    await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
   }
 }
 
