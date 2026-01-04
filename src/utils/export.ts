@@ -241,7 +241,7 @@ export class CSVExporter {
     const BOM = '\uFEFF';
     const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
     
-    const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(///g, '-')}.csv`;
+    const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.csv`;
 
     // 使用统一的保存接口
     await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
@@ -272,7 +272,7 @@ export class CSVExporter {
     const BOM = '\uFEFF';
     const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
     
-    const defaultFilename = filename || `财务统计_${new Date().toLocaleDateString('zh-CN').replace(///g, '-')}.csv`;
+    const defaultFilename = filename || `财务统计_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.csv`;
 
     // 使用统一的保存接口
     await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
@@ -343,7 +343,7 @@ export class ExcelExporter {
 
     const blob = new Blob([htmlContent], { type: 'application/vnd.ms-excel;charset=utf-8' });
     
-    const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(///g, '-')}.xls`;
+    const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.xls`;
 
     // 使用统一的保存接口
     await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
@@ -377,7 +377,7 @@ export class JSONExporter {
     const jsonContent = JSON.stringify(exportData, null, 2);
     const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' });
     
-    const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(///g, '-')}.json`;
+    const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.json`;
 
     // 使用统一的保存接口
     await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
