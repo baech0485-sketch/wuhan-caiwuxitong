@@ -29,12 +29,17 @@ class TauriFileHelper {
     }
 
     try {
+      console.log('[Tauri导出] 开始保存文件:', defaultFilename);
+      console.log('[Tauri导出] Blob大小:', (blob.size / 1024).toFixed(2), 'KB');
+
       const tauri = window.__TAURI__!;
 
       // 获取文件扩展名
       const ext = defaultFilename.split('.').pop() || 'txt';
+      console.log('[Tauri导出] 文件扩展名:', ext);
 
       // 显示保存对话框
+      console.log('[Tauri导出] 显示保存对话框...');
       const filePath = await tauri.dialog.save({
         defaultPath: defaultFilename,
         filters: [{
@@ -44,21 +49,40 @@ class TauriFileHelper {
       });
 
       if (!filePath) {
-        // 用户取消了保存
+        console.log('[Tauri导出] 用户取消了保存');
         return;
       }
 
+      console.log('[Tauri导出] 用户选择的保存路径:', filePath);
+
       // 读取Blob内容
+      console.log('[Tauri导出] 正在读取文件内容...');
       const arrayBuffer = await blob.arrayBuffer();
       const uint8Array = new Uint8Array(arrayBuffer);
+      console.log('[Tauri导出] 文件内容已转换为二进制数组，大小:', uint8Array.length, '字节');
 
       // 使用Tauri API写入文件
+      console.log('[Tauri导出] 正在写入文件...');
       await tauri.fs.writeBinaryFile(filePath, uint8Array);
 
-      console.log('文件已保存:', filePath);
+      console.log('[Tauri导出] ✅ 文件保存成功!');
+      console.log('[Tauri导出] 保存路径:', filePath);
+
+      // 成功提示
+      if (typeof window !== 'undefined' && window.alert) {
+        window.alert(`文件已成功保存！\n\n保存位置：${filePath}\n文件大小：${(blob.size / 1024).toFixed(2)} KB`);
+      }
     } catch (error) {
-      console.error('Tauri保存文件失败:', error);
-      throw new Error(`保存文件失败: ${error instanceof Error ? error.message : '未知错误'}`);
+      console.error('[Tauri导出] ❌ 保存失败:', error);
+      console.error('[Tauri导出] 错误详情:', error instanceof Error ? error.stack : error);
+
+      // 错误提示
+      const errorMessage = error instanceof Error ? error.message : '未知错误';
+      if (typeof window !== 'undefined' && window.alert) {
+        window.alert(`文件保存失败！\n\n错误信息：${errorMessage}\n\n请查看控制台获取更多信息`);
+      }
+
+      throw new Error(`保存文件失败: ${errorMessage}`);
     }
   }
 
