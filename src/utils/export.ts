@@ -1,28 +1,79 @@
 import { TransactionDisplay } from '@/lib/types';
 
-// Tauri API类型定义
+// ============================================================
+// Tauri 2.x API 类型定义
+// ============================================================
+
 declare global {
   interface Window {
     __TAURI__?: {
-      dialog: {
-        save: (options?: { defaultPath?: string; filters?: Array<{ name: string; extensions: string[] }> }) => Promise<string | null>;
-      };
-      fs: {
-        writeTextFile: (path: string, contents: string) => Promise<void>;
-        writeBinaryFile: (path: string, contents: Uint8Array) => Promise<void>;
+      core: {
+        invoke: (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>;
       };
     };
   }
 }
 
-// Tauri环境检测和文件保存工具
+/** 文件过滤器 */
+interface FileFilter {
+  name: string;
+  extensions: string[];
+}
+
+// ============================================================
+// Tauri 环境检测和文件保存工具 (Tauri 2.x API)
+// ============================================================
+
 class TauriFileHelper {
-  // 检测是否在Tauri环境中
+  /**
+   * 检测是否在 Tauri 环境中运行
+   * Tauri 2.x 使用 window.__TAURI__.core.invoke 调用方式
+   */
   static isTauriEnvironment(): boolean {
-    return typeof window !== 'undefined' && window.__TAURI__ !== undefined;
+    return typeof window !== 'undefined' &&
+           typeof (window as Window).__TAURI__ !== 'undefined' &&
+           typeof (window as Window).__TAURI__?.core !== 'undefined' &&
+           typeof (window as Window).__TAURI__?.core?.invoke === 'function';
   }
 
-  // 使用Tauri API保存文件
+  /**
+   * 显示保存文件对话框（Tauri 2.x API - 2参数格式）
+   */
+  private static async showSaveDialog(
+    defaultPath: string,
+    title: string,
+    filters: FileFilter[]
+  ): Promise<string | null> {
+    const filePath = await (window as Window).__TAURI__!.core.invoke('plugin:dialog|save', {
+      options: {
+        defaultPath,
+        title,
+        filters
+      }
+    });
+    return filePath as string | null;
+  }
+
+  /**
+   * 写入文件（Tauri 2.x API - 3参数格式）
+   * 重要：FS API 必须使用 3 参数格式，否则会报 "unexpected invoke body" 错误
+   */
+  private static async writeFile(filePath: string, bytes: Uint8Array): Promise<void> {
+    await (window as Window).__TAURI__!.core.invoke(
+      'plugin:fs|write_file',
+      bytes,
+      {
+        headers: {
+          path: encodeURIComponent(filePath),  // 必须编码以支持中文路径
+          options: JSON.stringify({})
+        }
+      }
+    );
+  }
+
+  /**
+   * 使用 Tauri 2.x API 保存文件
+   */
   static async saveFile(blob: Blob, defaultFilename: string): Promise<void> {
     if (!this.isTauriEnvironment()) {
       throw new Error('Not in Tauri environment');
@@ -32,21 +83,23 @@ class TauriFileHelper {
       console.log('[Tauri导出] 开始保存文件:', defaultFilename);
       console.log('[Tauri导出] Blob大小:', (blob.size / 1024).toFixed(2), 'KB');
 
-      const tauri = window.__TAURI__!;
-
       // 获取文件扩展名
       const ext = defaultFilename.split('.').pop() || 'txt';
       console.log('[Tauri导出] 文件扩展名:', ext);
 
-      // 显示保存对话框
+      // 显示保存对话框（使用 Tauri 2.x 的 plugin:dialog|save）
       console.log('[Tauri导出] 显示保存对话框...');
-      const filePath = await tauri.dialog.save({
-        defaultPath: defaultFilename,
-        filters: [{
+      const filePath = await this.showSaveDialog(
+        defaultFilename,
+        '保存文件',
+        [{
           name: this.getFileTypeLabel(ext),
           extensions: [ext]
+        }, {
+          name: '所有文件',
+          extensions: ['*']
         }]
-      });
+      );
 
       if (!filePath) {
         console.log('[Tauri导出] 用户取消了保存');
@@ -55,15 +108,15 @@ class TauriFileHelper {
 
       console.log('[Tauri导出] 用户选择的保存路径:', filePath);
 
-      // 读取Blob内容
+      // 读取 Blob 内容并转换为 Uint8Array
       console.log('[Tauri导出] 正在读取文件内容...');
       const arrayBuffer = await blob.arrayBuffer();
       const uint8Array = new Uint8Array(arrayBuffer);
       console.log('[Tauri导出] 文件内容已转换为二进制数组，大小:', uint8Array.length, '字节');
 
-      // 使用Tauri API写入文件
+      // 使用 Tauri 2.x API 写入文件（使用 plugin:fs|write_file）
       console.log('[Tauri导出] 正在写入文件...');
-      await tauri.fs.writeBinaryFile(filePath, uint8Array);
+      await this.writeFile(filePath, uint8Array);
 
       console.log('[Tauri导出] ✅ 文件保存成功!');
       console.log('[Tauri导出] 保存路径:', filePath);
@@ -91,6 +144,7 @@ class TauriFileHelper {
     const labels: Record<string, string> = {
       'csv': 'CSV文件',
       'xls': 'Excel文件',
+      'xlsx': 'Excel文件',
       'json': 'JSON文件',
       'pdf': 'PDF文件',
       'txt': '文本文件'
@@ -113,6 +167,8 @@ class TauriFileHelper {
 
   // 统一的文件保存接口（自动选择Tauri或浏览器方式）
   static async saveFileUniversal(blob: Blob, filename: string): Promise<void> {
+    console.log('[导出] 当前环境:', this.isTauriEnvironment() ? 'Tauri' : '浏览器');
+
     if (this.isTauriEnvironment()) {
       await this.saveFile(blob, filename);
     } else {
@@ -122,11 +178,9 @@ class TauriFileHelper {
 }
 
 
-
 // PDF导出工具类
 export class PDFExporter {
   static async exportTransactions(transactions: TransactionDisplay[], filename?: string) {
-    // 简单的PDF导出（使用HTML到PDF的方式）
     const htmlContent = `
       <!DOCTYPE html>
       <html>
@@ -149,10 +203,7 @@ export class PDFExporter {
             th { background-color: #f9fafb; font-weight: bold; }
             .number { text-align: right; }
             .footer { margin-top: 30px; text-align: center; font-size: 12px; color: #6b7280; }
-            @media print {
-              body { margin: 0; }
-              .header { page-break-after: avoid; }
-            }
+            @media print { body { margin: 0; } .header { page-break-after: avoid; } }
           </style>
         </head>
         <body>
@@ -160,7 +211,6 @@ export class PDFExporter {
             <h1>财务记录报表</h1>
             <p>导出时间：${new Date().toLocaleString('zh-CN')}</p>
           </div>
-          
           <div class="summary">
             <h3>数据概览</h3>
             <div class="summary-grid">
@@ -182,25 +232,15 @@ export class PDFExporter {
               </div>
             </div>
           </div>
-
           <table>
             <thead>
-              <tr>
-                <th>日期</th>
-                <th>类型</th>
-                <th>金额</th>
-                <th>内容描述</th>
-                <th>登记员</th>
-                <th>凭证</th>
-              </tr>
+              <tr><th>日期</th><th>类型</th><th>金额</th><th>内容描述</th><th>登记员</th><th>凭证</th></tr>
             </thead>
             <tbody>
               ${transactions.map(transaction => `
                 <tr>
                   <td>${new Date(transaction.date).toLocaleDateString('zh-CN')}</td>
-                  <td class="${transaction.type === 'income' ? 'income' : 'expense'}">
-                    ${transaction.type === 'income' ? '收入' : '支出'}
-                  </td>
+                  <td class="${transaction.type === 'income' ? 'income' : 'expense'}">${transaction.type === 'income' ? '收入' : '支出'}</td>
                   <td class="number">¥${transaction.amount.toFixed(2)}</td>
                   <td>${transaction.content}</td>
                   <td>${transaction.registrant}</td>
@@ -209,7 +249,6 @@ export class PDFExporter {
               `).join('')}
             </tbody>
           </table>
-
           <div class="footer">
             <p>此报表由财务收支记账系统自动生成</p>
             <p>报表包含 ${transactions.length} 条记录，数据截止到 ${new Date().toLocaleString('zh-CN')}</p>
@@ -218,15 +257,12 @@ export class PDFExporter {
       </html>
     `;
 
-    // 创建新窗口并打印
     const printWindow = window.open('', '_blank');
     if (printWindow) {
       printWindow.document.write(htmlContent);
       printWindow.document.close();
       printWindow.focus();
-      setTimeout(() => {
-        printWindow.print();
-      }, 500);
+      setTimeout(() => { printWindow.print(); }, 500);
     }
   }
 }
@@ -234,17 +270,7 @@ export class PDFExporter {
 // CSV导出工具类
 export class CSVExporter {
   static async exportTransactions(transactions: TransactionDisplay[], filename?: string) {
-    const headers = [
-      'ID',
-      '类型',
-      '金额',
-      '日期',
-      '内容描述',
-      '登记员',
-      '时间戳',
-      '包含支付凭证',
-      '包含聊天记录'
-    ];
+    const headers = ['ID', '类型', '金额', '日期', '内容描述', '登记员', '时间戳', '包含支付凭证', '包含聊天记录'];
 
     const csvContent = [
       headers.join(','),
@@ -253,7 +279,7 @@ export class CSVExporter {
         transaction.type === 'income' ? '收入' : '支出',
         transaction.amount,
         new Date(transaction.date).toLocaleString('zh-CN'),
-        `"${transaction.content.replace(/"/g, '""')}"`, // 处理CSV中的引号
+        `"${transaction.content.replace(/"/g, '""')}"`,
         `"${transaction.registrant.replace(/"/g, '""')}"`,
         new Date(transaction.timestamp).toLocaleString('zh-CN'),
         transaction.paymentImage ? '是' : '否',
@@ -261,19 +287,14 @@ export class CSVExporter {
       ].join(','))
     ].join('\n');
 
-    // 添加BOM以支持中文显示
     const BOM = '\uFEFF';
     const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
-    
     const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.csv`;
-
-    // 使用统一的保存接口
     await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
   }
 
   static async exportStatsSummary(stats: any, filename?: string) {
     const headers = ['指标', '数值', '说明'];
-    
     const rows = [
       ['总收入', `¥${stats.totalIncome.toFixed(2)}`, '所有收入记录的总和'],
       ['总支出', `¥${stats.totalExpense.toFixed(2)}`, '所有支出记录的总和'],
@@ -295,21 +316,15 @@ export class CSVExporter {
 
     const BOM = '\uFEFF';
     const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
-    
     const defaultFilename = filename || `财务统计_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.csv`;
-
-    // 使用统一的保存接口
     await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
   }
 }
 
-// Excel导出工具类（使用简单的HTML表格方式）
+// Excel导出工具类
 export class ExcelExporter {
   static async exportTransactions(transactions: TransactionDisplay[], filename?: string) {
-    const headers = [
-      'ID', '类型', '金额', '日期', '内容描述', '登记员', '时间戳', '包含支付凭证', '包含聊天记录'
-    ];
-
+    const headers = ['ID', '类型', '金额', '日期', '内容描述', '登记员', '时间戳', '包含支付凭证', '包含聊天记录'];
     const rows = transactions.map(transaction => [
       transaction.id,
       transaction.type === 'income' ? '收入' : '支出',
@@ -323,53 +338,36 @@ export class ExcelExporter {
     ]);
 
     const htmlContent = `
-      <html>
-        <head>
-          <meta charset="UTF-8">
-          <style>
-            table { border-collapse: collapse; width: 100%; }
-            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-            th { background-color: #f2f2f2; font-weight: bold; }
-            .number { text-align: right; }
-            .income { color: #059669; }
-            .expense { color: #dc2626; }
-          </style>
-        </head>
-        <body>
-          <h2>财务记录导出 - ${new Date().toLocaleDateString('zh-CN')}</h2>
-          <table>
-            <thead>
-              <tr>
-                ${headers.map(header => `<th>${header}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              ${rows.map(row => `
-                <tr>
-                  <td>${row[0]}</td>
-                  <td class="${row[1] === '收入' ? 'income' : 'expense'}">${row[1]}</td>
-                  <td class="number">¥${Number(row[2]).toFixed(2)}</td>
-                  <td>${row[3]}</td>
-                  <td>${row[4]}</td>
-                  <td>${row[5]}</td>
-                  <td>${row[6]}</td>
-                  <td>${row[7]}</td>
-                  <td>${row[8]}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-          <p>导出时间: ${new Date().toLocaleString('zh-CN')}</p>
-          <p>总记录数: ${transactions.length} 条</p>
-        </body>
-      </html>
+      <html><head><meta charset="UTF-8">
+        <style>
+          table { border-collapse: collapse; width: 100%; }
+          th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+          th { background-color: #f2f2f2; font-weight: bold; }
+          .number { text-align: right; }
+          .income { color: #059669; }
+          .expense { color: #dc2626; }
+        </style>
+      </head><body>
+        <h2>财务记录导出 - ${new Date().toLocaleDateString('zh-CN')}</h2>
+        <table>
+          <thead><tr>${headers.map(header => `<th>${header}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${rows.map(row => `<tr>
+              <td>${row[0]}</td>
+              <td class="${row[1] === '收入' ? 'income' : 'expense'}">${row[1]}</td>
+              <td class="number">¥${Number(row[2]).toFixed(2)}</td>
+              <td>${row[3]}</td><td>${row[4]}</td><td>${row[5]}</td>
+              <td>${row[6]}</td><td>${row[7]}</td><td>${row[8]}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+        <p>导出时间: ${new Date().toLocaleString('zh-CN')}</p>
+        <p>总记录数: ${transactions.length} 条</p>
+      </body></html>
     `;
 
     const blob = new Blob([htmlContent], { type: 'application/vnd.ms-excel;charset=utf-8' });
-    
     const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.xls`;
-
-    // 使用统一的保存接口
     await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
   }
 }
@@ -391,19 +389,12 @@ export class JSONExporter {
         timestamp: transaction.timestamp,
         hasPaymentImage: !!transaction.paymentImage,
         hasChatImage: !!transaction.chatImage,
-        // 注意：为了文件大小考虑，不导出base64图片数据
-        // 如需完整数据，可以取消下面两行注释
-        // paymentImage: transaction.paymentImage,
-        // chatImage: transaction.chatImage
       }))
     };
 
     const jsonContent = JSON.stringify(exportData, null, 2);
     const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' });
-    
     const defaultFilename = filename || `财务记录_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.json`;
-
-    // 使用统一的保存接口
     await TauriFileHelper.saveFileUniversal(blob, defaultFilename);
   }
 }
@@ -411,7 +402,7 @@ export class JSONExporter {
 // 通用导出管理器
 export class ExportManager {
   static async exportCurrentPageData(
-    transactions: TransactionDisplay[], 
+    transactions: TransactionDisplay[],
     format: 'csv' | 'excel' | 'json' | 'pdf',
     filename?: string
   ) {
@@ -443,7 +434,6 @@ export class ExportManager {
     filename?: string
   ) {
     try {
-      // 获取所有数据（可能需要分页）
       let allTransactions: TransactionDisplay[] = [];
       let page = 1;
       let hasMore = true;
@@ -451,7 +441,6 @@ export class ExportManager {
       while (hasMore) {
         const response = await fetch(`${apiEndpoint}?page=${page}&limit=100`);
         const data = await response.json();
-        
         if (data.success && data.data) {
           allTransactions = [...allTransactions, ...data.data.data];
           hasMore = data.data.pagination.hasNext;
@@ -472,7 +461,6 @@ export class ExportManager {
     }
   }
 
-  // 导出筛选后的数据
   static async exportFilteredData(
     filters: any,
     format: 'csv' | 'excel' | 'json' | 'pdf',
@@ -480,20 +468,16 @@ export class ExportManager {
   ) {
     try {
       const searchParams = new URLSearchParams();
-      
-      // 构建筛选参数
       Object.entries(filters).forEach(([key, value]) => {
         if (value && value !== 'all' && value !== '') {
           searchParams.append(key, value as string);
         }
       });
-      
-      // 设置大的limit来获取所有筛选结果
       searchParams.append('limit', '10000');
-      
+
       const response = await fetch(`/api/transactions?${searchParams}`);
       const data = await response.json();
-      
+
       if (data.success && data.data) {
         await this.exportCurrentPageData(data.data.data, format, filename);
         return data.data.data.length;
@@ -505,7 +489,6 @@ export class ExportManager {
     }
   }
 
-  // 导出统计数据
   static async exportStatistics(
     dateRange?: { startDate: string; endDate: string },
     format: 'csv' | 'excel' | 'json' = 'csv',
@@ -515,10 +498,10 @@ export class ExportManager {
       const searchParams = new URLSearchParams();
       if (dateRange?.startDate) searchParams.append('startDate', dateRange.startDate);
       if (dateRange?.endDate) searchParams.append('endDate', dateRange.endDate);
-      
+
       const response = await fetch(`/api/stats?${searchParams}`);
       const data = await response.json();
-      
+
       if (data.success && data.data) {
         const stats = data.data;
         CSVExporter.exportStatsSummary(stats, filename || `财务统计_${new Date().toLocaleDateString('zh-CN')}.csv`);
