@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { LogOut, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export default function Navigation() {
   const { isAuthenticated, logout } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
 
   // 如果在登录页面，不显示导航栏
   if (pathname === '/login') {
@@ -87,7 +89,10 @@ export default function Navigation() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={logout}
+                  onClick={async () => {
+                    await logout();
+                    router.push('/login');
+                  }}
                   className="flex items-center space-x-1 text-gray-600 hover:text-red-600 hover:bg-red-50 transition-colors"
                   title="登出系统"
                 >

@@ -3,10 +3,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AuthContextType } from '@/lib/types';
 
-// 认证常量
-const VALID_ACCESS_CODE = 'csch902';
-const AUTH_STORAGE_KEY = 'csch_auth_token';
-
 // 创建认证上下文
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -15,18 +11,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // 检查本地存储的登录状态
-  const checkAuthStatus = useCallback(() => {
+  // 检查服务端会话状态（基于HttpOnly Cookie）
+  const checkAuthStatus = useCallback(async () => {
     try {
-      const token = localStorage.getItem(AUTH_STORAGE_KEY);
-      if (token) {
-        // 简单验证token是否有效
-        const isValid = token === btoa(VALID_ACCESS_CODE);
-        setIsAuthenticated(isValid);
-        if (!isValid) {
-          localStorage.removeItem(AUTH_STORAGE_KEY);
-        }
+      const response = await fetch('/api/auth/me');
+      if (!response.ok) {
+        setIsAuthenticated(false);
+        return;
       }
+
+      const data = await response.json();
+      setIsAuthenticated(Boolean(data?.data?.isAuthenticated));
     } catch (error) {
       console.error('检查认证状态失败:', error);
       setIsAuthenticated(false);
@@ -43,29 +38,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const startTime = Date.now();
 
     try {
-      if (accessCode === VALID_ACCESS_CODE) {
-        // 生成简单token并存储
-        const token = btoa(accessCode);
-        localStorage.setItem(AUTH_STORAGE_KEY, token);
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accessCode })
+      });
 
-        // 先设置认证状态，再处理延迟
-        setIsAuthenticated(true);
-
-        // 最小延迟减少到50ms，仅用于视觉反馈
-        const elapsed = Date.now() - startTime;
-        if (elapsed < 50) {
-          await new Promise(resolve => setTimeout(resolve, 50 - elapsed));
-        }
-
-        return true;
-      } else {
-        // 错误情况保持较长延迟以防暴力破解
-        const elapsed = Date.now() - startTime;
-        if (elapsed < 200) {
-          await new Promise(resolve => setTimeout(resolve, 200 - elapsed));
-        }
-        return false;
+      const elapsed = Date.now() - startTime;
+      const minDelay = response.ok ? 50 : 200;
+      if (elapsed < minDelay) {
+        await new Promise(resolve => setTimeout(resolve, minDelay - elapsed));
       }
+
+      if (response.ok) {
+        setIsAuthenticated(true);
+        return true;
+      }
+
+      setIsAuthenticated(false);
+      return false;
     } catch (error) {
       console.error('登录失败:', error);
       return false;
@@ -75,9 +66,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // 登出函数
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     try {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
+      await fetch('/api/auth/logout', { method: 'POST' });
       setIsAuthenticated(false);
     } catch (error) {
       console.error('登出失败:', error);
@@ -86,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // 组件挂载时检查认证状态
   useEffect(() => {
-    checkAuthStatus();
+    void checkAuthStatus();
   }, [checkAuthStatus]);
 
   const contextValue: AuthContextType = {

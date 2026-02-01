@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getTransactionsCollection } from '@/lib/mongodb';
 import { FinanceStats, MonthlyStats, ApiResponse } from '@/lib/types';
 import { format, startOfMonth, endOfMonth, subMonths, addMonths } from 'date-fns';
+import { requireAuth } from '@/lib/server/auth';
 
 function isTruthyParam(value: string | null): boolean {
   return value === '1' || value === 'true';
@@ -22,6 +23,9 @@ function buildMonthKeys(rangeStart: Date, rangeEnd: Date): string[] {
 
 // GET - 获取财务统计数据
 export async function GET(request: NextRequest) {
+  const authResponse = await requireAuth(request);
+  if (authResponse) return authResponse;
+
   try {
     const searchParams = request.nextUrl.searchParams;
     const months = parseInt(searchParams.get('months') || '12'); // 默认显示12个月的数据

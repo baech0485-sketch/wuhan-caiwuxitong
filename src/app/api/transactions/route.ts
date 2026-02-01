@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getTransactionsCollection, getOperationHistoriesCollection } from '@/lib/mongodb';
 import { TransactionDisplay, PaginatedResponse, ApiResponse, CreateTransactionInput, Transaction } from '@/lib/types';
 import { ObjectId } from 'mongodb';
+import { requireAuth } from '@/lib/server/auth';
 
 // GET - 获取交易记录列表
 export async function GET(request: NextRequest) {
+  const authResponse = await requireAuth(request);
+  if (authResponse) return authResponse;
+
   try {
     const searchParams = request.nextUrl.searchParams;
     
@@ -179,6 +183,9 @@ export async function GET(request: NextRequest) {
 
 // POST - 创建新的交易记录
 export async function POST(request: NextRequest) {
+  const authResponse = await requireAuth(request);
+  if (authResponse) return authResponse;
+
   try {
     const body: CreateTransactionInput = await request.json();
 
@@ -285,6 +292,9 @@ export async function POST(request: NextRequest) {
 
 // DELETE - 删除交易记录
 export async function DELETE(request: NextRequest) {
+  const authResponse = await requireAuth(request);
+  if (authResponse) return authResponse;
+
   try {
     const searchParams = request.nextUrl.searchParams;
     const id = searchParams.get('id'); // 数字ID

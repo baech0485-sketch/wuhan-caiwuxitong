@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTransactionsCollection } from '@/lib/mongodb';
 import { ApiResponse } from '@/lib/types';
+import { requireAuth } from '@/lib/server/auth';
 
 // GET - 获取所有登记员列表
 export async function GET(request: NextRequest) {
+  const authResponse = await requireAuth(request);
+  if (authResponse) return authResponse;
+
   try {
     const collection = await getTransactionsCollection();
 

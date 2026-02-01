@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { ApiResponse } from '@/lib/types';
+import { requireAuth } from '@/lib/server/auth';
 
 // 操作日志接口
 interface OperationLog {
@@ -19,6 +20,9 @@ interface OperationLogDisplay extends Omit<OperationLog, '_id' | 'date'> {
 
 // GET - 获取操作历史日志
 export async function GET(request: NextRequest) {
+  const authResponse = await requireAuth(request);
+  if (authResponse) return authResponse;
+
   try {
     const searchParams = request.nextUrl.searchParams;
     const page = parseInt(searchParams.get('page') || '1');

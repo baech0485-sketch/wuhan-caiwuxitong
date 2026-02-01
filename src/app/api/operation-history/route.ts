@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTransactionsCollection, connectToDatabase } from '@/lib/mongodb';
 import { ApiResponse } from '@/lib/types';
+import { requireAuth } from '@/lib/server/auth';
 
 // 操作历史统计接口
 interface OperationHistory {
@@ -32,6 +33,9 @@ interface OperationStats {
 
 // GET - 获取操作历史统计
 export async function GET(request: NextRequest) {
+  const authResponse = await requireAuth(request);
+  if (authResponse) return authResponse;
+
   try {
     const searchParams = request.nextUrl.searchParams;
     const period = searchParams.get('period') || 'daily'; // daily, weekly, monthly

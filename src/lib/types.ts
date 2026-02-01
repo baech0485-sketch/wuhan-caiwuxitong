@@ -128,5 +128,5 @@ export interface AuthState {
 
 export interface AuthContextType extends AuthState {
   login: (accessCode: string) => Promise<boolean>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }

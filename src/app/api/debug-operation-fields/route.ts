@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { ApiResponse } from '@/lib/types';
+import { requireAuth } from '@/lib/server/auth';
 
 // GET - 检查操作历史数据库字段结构
 export async function GET(request: NextRequest) {
+  const authResponse = await requireAuth(request);
+  if (authResponse) return authResponse;
+
   try {
     const { db } = await connectToDatabase();
     const collection = db.collection('operationhistories');

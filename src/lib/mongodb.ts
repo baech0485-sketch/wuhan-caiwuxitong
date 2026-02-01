@@ -2,12 +2,15 @@ import { MongoClient, Db, Collection } from 'mongodb';
 import { Transaction, Registrant, OperationHistory } from './types';
 
 // MongoDB连接配置
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://root:s8lsg926@dbconn.sealosbja.site:41328/?directConnection=true';
+const MONGODB_URI = process.env.MONGODB_URI;
 const MONGODB_DB = process.env.MONGODB_DB || 'caiwu';
 
 if (!MONGODB_URI) {
-  throw new Error('请在环境变量中设置MONGODB_URI');
+  throw new Error('请在环境变量中设置 MONGODB_URI');
 }
+
+// 通过初始化阶段校验后，将类型收窄为string，避免后续出现string | undefined
+const MONGODB_URI_SAFE: string = MONGODB_URI;
 
 // 全局变量，用于缓存数据库连接
 let cachedClient: MongoClient | null = null;
@@ -22,7 +25,7 @@ export async function connectToDatabase(): Promise<{ client: MongoClient; db: Db
 
   try {
     // 创建新的MongoDB客户端连接
-    const client = new MongoClient(MONGODB_URI, {
+    const client = new MongoClient(MONGODB_URI_SAFE, {
       maxPoolSize: 10, // 连接池大小
       serverSelectionTimeoutMS: 5000, // 服务器选择超时
       socketTimeoutMS: 45000, // Socket超时
