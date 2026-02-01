@@ -41,8 +41,58 @@ export default function AddTransactionForm({ onClose, onSuccess, registrants }: 
     setError(null);
   };
 
+  // 将图片压缩为 base64（减少上传体积，提升录入与加载速度）
+  const compressImageToDataUrl = async (
+    file: File,
+    options?: { maxSize?: number; quality?: number }
+  ): Promise<string> => {
+    const maxSize = options?.maxSize ?? 1600; // 最长边像素
+    const quality = options?.quality ?? 0.85; // JPEG质量（0-1）
+
+    // 先读取为 DataURL
+    const originalDataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(new Error('文件读取失败'));
+      reader.readAsDataURL(file);
+    });
+
+    // 加载图片
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('图片解析失败'));
+      image.src = originalDataUrl;
+    });
+
+    const ratio = Math.min(1, maxSize / img.width, maxSize / img.height);
+    const targetWidth = Math.max(1, Math.round(img.width * ratio));
+    const targetHeight = Math.max(1, Math.round(img.height * ratio));
+
+    // 不需要压缩就直接返回原图（避免无意义的重编码）
+    if (ratio >= 1 && file.type === 'image/jpeg' && file.size <= 800 * 1024) {
+      return originalDataUrl;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return originalDataUrl;
+    }
+
+    // JPEG不支持透明背景，先铺白底避免黑底
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, targetWidth, targetHeight);
+    ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+    return canvas.toDataURL('image/jpeg', quality);
+  };
+
   const handleFileUpload = async (file: File, type: 'paymentImage' | 'chatImage') => {
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<string>(async (resolve, reject) => {
       if (file.size > 5 * 1024 * 1024) { // 5MB限制
         reject(new Error('图片大小不能超过5MB'));
         return;
@@ -53,13 +103,16 @@ export default function AddTransactionForm({ onClose, onSuccess, registrants }: 
         return;
       }
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const result = e.target?.result as string;
-        resolve(result);
-      };
-      reader.onerror = () => reject(new Error('文件读取失败'));
-      reader.readAsDataURL(file);
+      try {
+        // 支付凭证通常需要更清晰一点
+        const compressed = await compressImageToDataUrl(file, type === 'paymentImage'
+          ? { maxSize: 1800, quality: 0.88 }
+          : { maxSize: 1600, quality: 0.85 }
+        );
+        resolve(compressed);
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error('图片处理失败'));
+      }
     });
   };
 

@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
     const content = searchParams.get('content');
     const sortBy = searchParams.get('sortBy') || 'date';
     const sortOrder = searchParams.get('sortOrder') || 'desc';
+    const includeImages = searchParams.get('includeImages') === '1' || searchParams.get('includeImages') === 'true';
 
     const collection = await getTransactionsCollection();
 
@@ -31,10 +32,10 @@ export async function GET(request: NextRequest) {
     if (startDate || endDate) {
       filter.date = {};
       if (startDate) {
-        filter.date.$gte = new Date(startDate);
+        filter.date.$gte = new Date(startDate + 'T00:00:00');
       }
       if (endDate) {
-        filter.date.$lte = new Date(endDate);
+        filter.date.$lte = new Date(endDate + 'T23:59:59.999');
       }
     }
     
@@ -53,7 +54,83 @@ export async function GET(request: NextRequest) {
     // 计算跳过的记录数
     const skip = (page - 1) * limit;
 
-    // 执行查询
+    // 不包含图片时，默认仅返回“是否包含图片”的标记，避免base64大字段导致接口响应过大
+    if (!includeImages) {
+      const pipeline = [
+        { $match: filter },
+        { $sort: sort },
+        {
+          $facet: {
+            data: [
+              { $skip: skip },
+              { $limit: limit },
+              {
+                $project: {
+                  _id: 1,
+                  id: 1,
+                  type: 1,
+                  amount: 1,
+                  date: 1,
+                  content: 1,
+                  registrant: 1,
+                  timestamp: 1,
+                  __v: 1,
+                  hasPaymentImage: {
+                    $and: [
+                      { $ne: ['$paymentImage', null] },
+                      { $ne: ['$paymentImage', ''] }
+                    ]
+                  },
+                  hasChatImage: {
+                    $and: [
+                      { $ne: ['$chatImage', null] },
+                      { $ne: ['$chatImage', ''] }
+                    ]
+                  }
+                }
+              }
+            ],
+            total: [{ $count: 'count' }]
+          }
+        },
+        {
+          $project: {
+            data: 1,
+            total: { $ifNull: [{ $arrayElemAt: ['$total.count', 0] }, 0] }
+          }
+        }
+      ];
+
+      const [result] = await collection.aggregate(pipeline).toArray();
+      const transactions = (result?.data || []) as Transaction[];
+      const total = (result?.total || 0) as number;
+
+      const transactionDisplays: TransactionDisplay[] = transactions.map(transaction => ({
+        ...transaction,
+        _id: (transaction._id as unknown as ObjectId).toString()
+      }));
+
+      const totalPages = Math.ceil(total / limit);
+      const paginatedResponse: PaginatedResponse<TransactionDisplay> = {
+        data: transactionDisplays,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasNext: page < totalPages,
+          hasPrev: page > 1
+        }
+      };
+
+      return NextResponse.json({
+        success: true,
+        data: paginatedResponse,
+        message: `成功获取 ${transactionDisplays.length} 条交易记录`
+      } as ApiResponse<PaginatedResponse<TransactionDisplay>>);
+    }
+
+    // 包含图片：保持原有行为（会返回base64字段，数据量可能较大）
     const [transactions, total] = await Promise.all([
       collection
         .find(filter)
@@ -183,6 +260,10 @@ export async function POST(request: NextRequest) {
     // 返回创建的记录
     const createdTransaction: TransactionDisplay = {
       ...newTransaction,
+      paymentImage: undefined,
+      chatImage: undefined,
+      hasPaymentImage: Boolean(newTransaction.paymentImage),
+      hasChatImage: Boolean(newTransaction.chatImage),
       _id: result.insertedId.toString()
     };
 
@@ -294,7 +375,13 @@ export async function DELETE(request: NextRequest) {
       data: {
         deletedId: existingRecord._id.toString(),
         deletedRecord: {
-          ...existingRecord,
+          id: existingRecord.id,
+          type: existingRecord.type,
+          amount: existingRecord.amount,
+          date: existingRecord.date,
+          content: existingRecord.content,
+          registrant: existingRecord.registrant,
+          timestamp: existingRecord.timestamp,
           _id: existingRecord._id.toString()
         }
       },

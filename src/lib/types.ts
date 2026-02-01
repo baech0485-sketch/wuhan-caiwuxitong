@@ -21,6 +21,8 @@ export interface Transaction {
 // 前端使用的交易记录接口（转换_id为string）
 export interface TransactionDisplay extends Omit<Transaction, '_id'> {
   _id: string;
+  hasPaymentImage?: boolean;
+  hasChatImage?: boolean;
 }
 
 // 创建新交易记录的接口

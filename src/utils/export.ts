@@ -282,8 +282,8 @@ export class CSVExporter {
         `"${transaction.content.replace(/"/g, '""')}"`,
         `"${transaction.registrant.replace(/"/g, '""')}"`,
         new Date(transaction.timestamp).toLocaleString('zh-CN'),
-        transaction.paymentImage ? '是' : '否',
-        transaction.chatImage ? '是' : '否'
+        transaction.paymentImage || transaction.hasPaymentImage ? '是' : '否',
+        transaction.chatImage || transaction.hasChatImage ? '是' : '否'
       ].join(','))
     ].join('\n');
 
@@ -333,8 +333,8 @@ export class ExcelExporter {
       transaction.content,
       transaction.registrant,
       new Date(transaction.timestamp).toLocaleString('zh-CN'),
-      transaction.paymentImage ? '是' : '否',
-      transaction.chatImage ? '是' : '否'
+      transaction.paymentImage || transaction.hasPaymentImage ? '是' : '否',
+      transaction.chatImage || transaction.hasChatImage ? '是' : '否'
     ]);
 
     const htmlContent = `

@@ -17,8 +17,8 @@ interface TransactionItemProps {
 export default function TransactionItem({ transaction, showImages = true, onDelete }: TransactionItemProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const hasPaymentImage = isValidBase64Image(transaction.paymentImage);
-  const hasChatImage = isValidBase64Image(transaction.chatImage);
+  const hasPaymentImage = isValidBase64Image(transaction.paymentImage) || transaction.hasPaymentImage === true;
+  const hasChatImage = isValidBase64Image(transaction.chatImage) || transaction.hasChatImage === true;
 
   const handleDeleteClick = () => {
     setShowDeleteConfirm(true);

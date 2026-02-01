@@ -10,7 +10,7 @@ import AddTransactionForm from '@/components/forms/AddTransactionForm';
 import AdvancedDateFilter, { DateRange } from '@/components/AdvancedDateFilter';
 import ExportControls from '@/components/ExportControls';
 import OperationHistoryModal from '@/components/OperationHistoryModal';
-import { Plus, Loader2, RefreshCw, AlertCircle, Calendar, Download, History, Trash2, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
+import { Plus, Loader2, RefreshCw, AlertCircle, Calendar, Download, History, TrendingUp, TrendingDown, DollarSign, ImageIcon } from 'lucide-react';
 import { formatAmount } from '@/utils/format';
 
 interface FilterOptions {
@@ -31,6 +31,7 @@ interface RecordsStatistics {
 
 export default function RecordsPage() {
   const [transactions, setTransactions] = useState<TransactionDisplay[]>([]);
+  const [showImages, setShowImages] = useState(false);
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 10,
@@ -110,6 +111,8 @@ export default function RecordsPage() {
         searchParams.append('content', filters.searchContent);
       }
 
+      searchParams.append('summary', '1');
+
       const response = await fetch(`/api/stats?${searchParams}`);
       if (response.ok) {
         const data: ApiResponse<any> = await response.json();
@@ -128,7 +131,7 @@ export default function RecordsPage() {
   }, [filters, currentDateRange]);
 
   // 获取交易记录
-  const fetchTransactions = useCallback(async (page = 1) => {
+  const fetchTransactions = useCallback(async (page = 1, includeImages = false) => {
     setLoading(true);
     setError(null);
 
@@ -164,6 +167,10 @@ export default function RecordsPage() {
         searchParams.append('content', filters.searchContent);
       }
 
+      if (includeImages) {
+        searchParams.append('includeImages', '1');
+      }
+
       const response = await fetch(`/api/transactions?${searchParams}`);
       if (!response.ok) {
         throw new Error(`请求失败: ${response.status}`);
@@ -174,9 +181,6 @@ export default function RecordsPage() {
       if (data.success && data.data) {
         setTransactions(data.data.data);
         setPagination(data.data.pagination);
-
-        // 同时获取统计数据
-        fetchStatistics();
       } else {
         throw new Error(data.error || '获取数据失败');
       }
@@ -208,16 +212,17 @@ export default function RecordsPage() {
         startDate: range.startDate,
         endDate: range.endDate
       });
+      searchParams.append('summary', '1');
       
       const response = await fetch(`/api/stats?${searchParams}`);
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.data) {
           const stats = data.data;
-          const daysDiff = Math.ceil((new Date(range.endDate).getTime() - new Date(range.startDate).getTime()) / (1000 * 60 * 60 * 1000)) + 1;
+          const daysDiff = Math.ceil((new Date(range.endDate).getTime() - new Date(range.startDate).getTime()) / (1000 * 60 * 60 * 24)) + 1;
           
           return {
-            totalRecords: stats.totalTransactions || 0,
+            totalRecords: stats.transactionCount || 0,
             totalIncome: stats.totalIncome || 0,
             totalExpense: stats.totalExpense || 0,
             averagePerDay: daysDiff > 0 ? ((stats.totalIncome + stats.totalExpense) / daysDiff) : 0
@@ -233,7 +238,7 @@ export default function RecordsPage() {
   // 处理页码变化
   const handlePageChange = (newPage: number) => {
     setPagination(prev => ({ ...prev, page: newPage }));
-    fetchTransactions(newPage);
+    fetchTransactions(newPage, showImages);
   };
 
   // 处理每页条数变化
@@ -243,7 +248,8 @@ export default function RecordsPage() {
 
   // 刷新数据
   const handleRefresh = () => {
-    fetchTransactions(pagination.page);
+    fetchTransactions(pagination.page, showImages);
+    fetchStatistics();
   };
 
   // 处理添加记录成功
@@ -254,7 +260,8 @@ export default function RecordsPage() {
       setPagination(prev => ({ ...prev, total: prev.total + 1 }));
     }
     // 刷新数据以确保准确性
-    fetchTransactions(pagination.page);
+    fetchTransactions(pagination.page, showImages);
+    fetchStatistics();
   };
 
   // 处理删除记录
@@ -279,8 +286,11 @@ export default function RecordsPage() {
           handlePageChange(pagination.page - 1);
         } else {
           // 刷新当前页数据
-          fetchTransactions(pagination.page);
+          fetchTransactions(pagination.page, showImages);
         }
+
+        // 更新统计数据
+        fetchStatistics();
       } else {
         throw new Error(result.message || '删除失败');
       }
@@ -296,13 +306,19 @@ export default function RecordsPage() {
   }, [fetchRegistrants]);
 
   useEffect(() => {
-    fetchTransactions(1);
+    fetchTransactions(1, showImages);
   }, [fetchTransactions]);
 
   // 当筛选条件或日期范围变化时，重新获取统计数据
   useEffect(() => {
     fetchStatistics();
   }, [fetchStatistics]);
+
+  const handleToggleImages = () => {
+    const next = !showImages;
+    setShowImages(next);
+    fetchTransactions(pagination.page, next);
+  };
 
   return (
     <div className="space-y-6">
@@ -341,6 +357,15 @@ export default function RecordsPage() {
           >
             <History className="w-4 h-4" />
             操作历史
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleToggleImages}
+            className="flex items-center gap-2"
+            disabled={loading}
+          >
+            <ImageIcon className="w-4 h-4" />
+            {showImages ? '隐藏' : '显示'}图片
           </Button>
           <Button
             variant="outline"
@@ -496,6 +521,7 @@ export default function RecordsPage() {
                 <TransactionItem
                   key={transaction._id}
                   transaction={transaction}
+                  showImages={showImages}
                   onDelete={handleDeleteTransaction}
                 />
               ))}
