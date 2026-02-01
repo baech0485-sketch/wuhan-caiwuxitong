@@ -4,6 +4,8 @@ export const SESSION_COOKIE_NAME = 'csch_session';
 export const SESSION_VERSION = 1;
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7天
 
+type SameSiteOption = 'lax' | 'strict' | 'none';
+
 export interface SessionPayload {
   v: number;
   iat: number; // 毫秒时间戳
@@ -78,11 +80,24 @@ function randomNonce(): string {
   return base64UrlEncode(bytes);
 }
 
+function normalizeSameSite(input: string | undefined): SameSiteOption {
+  const value = (input || '').trim().toLowerCase();
+  if (value === 'none') return 'none';
+  if (value === 'strict') return 'strict';
+  return 'lax';
+}
+
 export function getSessionCookieOptions() {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const desiredSameSite = normalizeSameSite(process.env.AUTH_COOKIE_SAMESITE);
+
+  // 说明：iframe(跨站)场景需要 SameSite=None + Secure 才能在多数浏览器/WebView中保存Cookie
+  const sameSite: SameSiteOption = desiredSameSite === 'none' && !isProduction ? 'lax' : desiredSameSite;
+
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax' as const,
+    secure: isProduction,
+    sameSite,
     path: '/',
     maxAge: SESSION_MAX_AGE_SECONDS
   };
@@ -151,4 +166,3 @@ export async function getLoginDelayMs(isSuccess: boolean): Promise<number> {
   await sleep(0);
   return isSuccess ? 50 : 200;
 }
-

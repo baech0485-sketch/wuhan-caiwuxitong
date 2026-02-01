@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiResponse } from '@/lib/types';
-import { SESSION_COOKIE_NAME } from '@/lib/session';
+import { getSessionCookieOptions, SESSION_COOKIE_NAME } from '@/lib/session';
 
 // POST - 登出（清除会话Cookie）
 export async function POST(request: NextRequest) {
@@ -15,13 +15,9 @@ export async function POST(request: NextRequest) {
   response.cookies.set({
     name: SESSION_COOKIE_NAME,
     value: '',
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
+    ...getSessionCookieOptions(),
     maxAge: 0
   });
   response.headers.set('Cache-Control', 'no-store');
   return response;
 }
-
