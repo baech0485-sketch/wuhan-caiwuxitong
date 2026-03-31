@@ -14,7 +14,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // 检查服务端会话状态（基于HttpOnly Cookie）
   const checkAuthStatus = useCallback(async () => {
     try {
-      const response = await fetch('/api/auth/me');
+      const response = await fetch('/api/auth/me', {
+        credentials: 'include',
+        cache: 'no-store'
+      });
       if (!response.ok) {
         setIsAuthenticated(false);
         return;
@@ -40,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accessCode })
       });
@@ -51,8 +55,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (response.ok) {
-        setIsAuthenticated(true);
-        return true;
+        const sessionResponse = await fetch('/api/auth/me', {
+          credentials: 'include',
+          cache: 'no-store'
+        });
+
+        if (sessionResponse.ok) {
+          const sessionData = await sessionResponse.json();
+          const authenticated = Boolean(sessionData?.data?.isAuthenticated);
+          setIsAuthenticated(authenticated);
+          return authenticated;
+        }
+
+        setIsAuthenticated(false);
+        return false;
       }
 
       setIsAuthenticated(false);
@@ -68,7 +84,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // 登出函数
   const logout = useCallback(async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include'
+      });
       setIsAuthenticated(false);
     } catch (error) {
       console.error('登出失败:', error);

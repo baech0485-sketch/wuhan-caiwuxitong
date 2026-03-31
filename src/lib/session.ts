@@ -80,19 +80,26 @@ function randomNonce(): string {
   return base64UrlEncode(bytes);
 }
 
-function normalizeSameSite(input: string | undefined): SameSiteOption {
+function normalizeSameSite(input: string | undefined): SameSiteOption | null {
   const value = (input || '').trim().toLowerCase();
   if (value === 'none') return 'none';
   if (value === 'strict') return 'strict';
-  return 'lax';
+  if (value === 'lax') return 'lax';
+  return null;
 }
 
 export function getSessionCookieOptions() {
   const isProduction = process.env.NODE_ENV === 'production';
   const desiredSameSite = normalizeSameSite(process.env.AUTH_COOKIE_SAMESITE);
 
-  // 说明：iframe(跨站)场景需要 SameSite=None + Secure 才能在多数浏览器/WebView中保存Cookie
-  const sameSite: SameSiteOption = desiredSameSite === 'none' && !isProduction ? 'lax' : desiredSameSite;
+  // 说明：
+  // 1. Tauri/WebView/iframe 嵌入场景通常需要 SameSite=None + Secure 才能保留登录态
+  // 2. 本地开发多为 HTTP，浏览器会拒绝 SameSite=None 且不带 Secure 的 Cookie，因此开发环境回退为 lax
+  const defaultSameSite: SameSiteOption = isProduction ? 'none' : 'lax';
+  const sameSite: SameSiteOption =
+    (desiredSameSite ?? defaultSameSite) === 'none' && !isProduction
+      ? 'lax'
+      : (desiredSameSite ?? defaultSameSite);
 
   return {
     httpOnly: true,
