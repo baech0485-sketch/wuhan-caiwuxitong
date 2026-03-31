@@ -75,8 +75,8 @@ Root Directory: ./
 
 ```env
 # 必需的环境变量
-MONGODB_URI=mongodb://root:s8lsg926@dbconn.sealosbja.site:41328/?directConnection=true
-MONGODB_DB=caiwu
+MONGODB_URI=<请填写你的 MongoDB 连接串>
+MONGODB_DB=wuhancaiwu
 NODE_ENV=production
 
 # 可选的环境变量
@@ -138,10 +138,10 @@ vercel
 ```bash
 # 添加生产环境变量
 vercel env add MONGODB_URI production
-# 输入：mongodb://root:s8lsg926@dbconn.sealosbja.site:41328/?directConnection=true
+# 输入：你的 MongoDB 连接串
 
 vercel env add MONGODB_DB production  
-# 输入：caiwu
+# 输入：wuhancaiwu
 
 vercel env add NODE_ENV production
 # 输入：production

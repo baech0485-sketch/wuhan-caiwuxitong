@@ -14,8 +14,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 数据库连接
 
-- **URI**: `mongodb://root:s8lsg926@dbconn.sealosbja.site:41328/?directConnection=true`
-- **数据库名**: `caiwu`
+- **URI**: 使用环境变量 `MONGODB_URI`
+- **数据库名**: `wuhancaiwu`
 - **主要集合**: `transactions` (126条记录), `registrants`, `operationhistories`
 
 ## 核心数据结构

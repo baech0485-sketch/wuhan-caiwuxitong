@@ -3,7 +3,7 @@ import { Transaction, Registrant, OperationHistory } from './types';
 
 // MongoDB连接配置
 const MONGODB_URI = process.env.MONGODB_URI;
-const MONGODB_DB = process.env.MONGODB_DB || 'caiwu';
+const MONGODB_DB = process.env.MONGODB_DB || 'wuhancaiwu';
 
 if (!MONGODB_URI) {
   throw new Error('请在环境变量中设置 MONGODB_URI');

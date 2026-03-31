@@ -1,7 +1,12 @@
 // 测试操作历史记录功能
 const { MongoClient } = require('mongodb');
 
-const MONGODB_URI = 'mongodb+srv://xuxikai886:Xuxikai886@cluster0.ixqhj.mongodb.net/chengsang-finance?retryWrites=true&w=majority&appName=Cluster0';
+const MONGODB_URI = process.env.MONGODB_URI;
+const MONGODB_DB = process.env.MONGODB_DB || 'wuhancaiwu';
+
+if (!MONGODB_URI) {
+  throw new Error('请先设置环境变量 MONGODB_URI');
+}
 
 async function testOperationHistory() {
   const client = new MongoClient(MONGODB_URI);
@@ -10,7 +15,7 @@ async function testOperationHistory() {
     await client.connect();
     console.log('✅ 连接到MongoDB成功');
     
-    const db = client.db('chengsang-finance');
+    const db = client.db(MONGODB_DB);
     const operationHistoriesCollection = db.collection('operationhistories');
     
     // 查询最近的操作历史记录

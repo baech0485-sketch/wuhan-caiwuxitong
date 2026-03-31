@@ -12,6 +12,8 @@ interface AddTransactionFormProps {
   registrants: string[];
 }
 
+const DEFAULT_REGISTRANT = '盛亚娥';
+
 export default function AddTransactionForm({ onClose, onSuccess, registrants }: AddTransactionFormProps) {
   // 格式化日期为datetime-local输入框所需的格式
   const formatDateForInput = (date: Date): string => {
@@ -28,13 +30,14 @@ export default function AddTransactionForm({ onClose, onSuccess, registrants }: 
     amount: 0,
     date: new Date(), // 使用当前本地时间
     content: '',
-    registrant: '',
+    registrant: DEFAULT_REGISTRANT,
     paymentImage: undefined,
     chatImage: undefined
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const registrantOptions = Array.from(new Set([DEFAULT_REGISTRANT, ...registrants]));
 
   const handleInputChange = (field: keyof CreateTransactionInput, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -294,32 +297,19 @@ export default function AddTransactionForm({ onClose, onSuccess, registrants }: 
                   <label className="block text-sm font-medium mb-2">
                     登记员 <span className="text-red-500">*</span>
                   </label>
-                  {registrants.length > 0 ? (
-                    <select
-                      value={formData.registrant}
-                      onChange={(e) => handleInputChange('registrant', e.target.value)}
-                      className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      disabled={loading}
-                      required
-                    >
-                      <option value="">请选择登记员</option>
-                      {registrants.map(registrant => (
-                        <option key={registrant} value={registrant}>
-                          {registrant}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type="text"
-                      value={formData.registrant}
-                      onChange={(e) => handleInputChange('registrant', e.target.value)}
-                      placeholder="请输入登记员姓名"
-                      className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      disabled={loading}
-                      required
-                    />
-                  )}
+                  <select
+                    value={formData.registrant}
+                    onChange={(e) => handleInputChange('registrant', e.target.value)}
+                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    disabled={loading}
+                    required
+                  >
+                    {registrantOptions.map(registrant => (
+                      <option key={registrant} value={registrant}>
+                        {registrant}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

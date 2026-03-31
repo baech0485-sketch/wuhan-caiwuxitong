@@ -1,6 +1,10 @@
 const { MongoClient } = require('mongodb');
 
-const uri = 'mongodb://root:s8lsg926@dbconn.sealosbja.site:41328/?directConnection=true';
+const uri = process.env.MONGODB_URI;
+
+if (!uri) {
+  throw new Error('请先设置环境变量 MONGODB_URI');
+}
 
 async function analyzeCollections(db, collections) {
   console.log('\n📋 数据库中的集合:');
@@ -69,7 +73,7 @@ async function analyzeDatabase() {
     });
     
     // 尝试连接到可能的数据库名称
-    const possibleDbNames = ['caiwu', 'finance', 'financial', 'accounting', 'admin', 'test'];
+    const possibleDbNames = ['wuhancaiwu', 'finance', 'financial', 'accounting', 'admin', 'test'];
     
     for (const dbName of possibleDbNames) {
       console.log(`\n🔍 尝试连接数据库: ${dbName}`);

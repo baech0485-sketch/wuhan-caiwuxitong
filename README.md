@@ -133,7 +133,7 @@ open http://localhost:3000
 ```env
 # MongoDB 数据库连接
 MONGODB_URI=mongodb://username:password@host:port/?directConnection=true
-MONGODB_DB=caiwu
+MONGODB_DB=wuhancaiwu
 
 # 应用配置
 NEXT_PUBLIC_APP_VERSION=1.0.0

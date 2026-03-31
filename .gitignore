@@ -45,5 +45,9 @@ Thumbs.db
 # Codex/临时文件
 devserver*.out
 devserver*.err
+prodserver*.out
+prodserver*.err
+.playwright-cli/
+.tmp-auth-cookie.txt
 tmpclaude-*
 nul

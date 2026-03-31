@@ -88,7 +88,7 @@ export default function LoginPage() {
               <Lock className="w-8 h-8 text-white" />
             </div>
             <CardTitle className="text-xl font-semibold text-gray-900 mb-2">
-              呈尚策划 身份验证
+              呈尚策划 武汉分公司 身份验证
             </CardTitle>
             <p className="text-sm text-gray-600">
               为保护财务数据安全，请验证您的身份
@@ -191,7 +191,7 @@ export default function LoginPage() {
         <div className="text-center space-y-3 pt-4">
           <div className="flex items-center justify-center space-x-2">
             <div className="w-1 h-1 bg-gray-400 rounded-full"></div>
-            <p className="text-sm text-gray-500 font-medium">© 2025 呈尚策划 财务收支记账系统</p>
+            <p className="text-sm text-gray-500 font-medium">© 2025 呈尚策划 武汉分公司 财务收支记账系统</p>
             <div className="w-1 h-1 bg-gray-400 rounded-full"></div>
           </div>
           <div className="flex items-center justify-center space-x-4 text-xs text-gray-400">

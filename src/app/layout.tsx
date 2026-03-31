@@ -47,7 +47,7 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
       <footer className="bg-white border-t mt-auto">
         <div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8">
           <p className="text-center text-sm text-gray-500">
-            © 2025 呈尚策划 财务收支记账系统
+            © 2025 呈尚策划 武汉分公司 财务收支记账系统
           </p>
         </div>
       </footer>
@@ -63,7 +63,7 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" className="h-full">
       <head>
-        <title>呈尚策划 财务收支记账系统</title>
+        <title>呈尚策划 武汉分公司 财务收支记账系统</title>
         <meta name="description" content="基于Next.js和MongoDB的财务管理应用" />
         <meta name="keywords" content="财务,记账,收支,MongoDB,Next.js" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

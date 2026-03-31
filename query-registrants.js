@@ -1,7 +1,11 @@
 const { MongoClient } = require('mongodb');
 
-const uri = 'mongodb://root:s8lsg926@dbconn.sealosbja.site:41328/?directConnection=true';
-const dbName = 'caiwu';
+const uri = process.env.MONGODB_URI;
+const dbName = 'wuhancaiwu';
+
+if (!uri) {
+  throw new Error('请先设置环境变量 MONGODB_URI');
+}
 
 async function queryRegistrants() {
   const client = new MongoClient(uri);

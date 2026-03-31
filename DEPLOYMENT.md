@@ -6,8 +6,8 @@
 在 Vercel 项目设置中添加以下环境变量：
 
 ```
-MONGODB_URI=mongodb://root:s8lsg926@dbconn.sealosbja.site:41328/?directConnection=true
-MONGODB_DB=caiwu
+MONGODB_URI=<请填写你的 MongoDB 连接串>
+MONGODB_DB=wuhancaiwu
 NODE_ENV=production
 ```
 
