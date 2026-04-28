@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTransactionsCollection, getOperationHistoriesCollection } from '@/lib/mongodb';
+import { getTransactionsCollection, getOperationHistoriesCollection, getRegistrantsCollection } from '@/lib/mongodb';
 import { TransactionDisplay, PaginatedResponse, ApiResponse, CreateTransactionInput, Transaction } from '@/lib/types';
 import { ObjectId } from 'mongodb';
 import { requireAuth } from '@/lib/server/auth';
@@ -241,6 +241,13 @@ export async function POST(request: NextRequest) {
     if (!result.insertedId) {
       throw new Error('插入数据库失败');
     }
+
+    const registrantsCollection = await getRegistrantsCollection();
+    await registrantsCollection.updateOne(
+      { name: body.registrant.trim() },
+      { $setOnInsert: { name: body.registrant.trim(), createdAt: new Date(), __v: 0 } },
+      { upsert: true }
+    );
 
     // 记录操作历史
     try {

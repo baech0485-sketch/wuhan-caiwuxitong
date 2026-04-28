@@ -1,9 +1,49 @@
+import fs from 'fs';
+import path from 'path';
 import { MongoClient, Db, Collection } from 'mongodb';
 import { Transaction, Registrant, OperationHistory } from './types';
 
+interface LocalMongoConfig {
+  MONGODB_URI?: string;
+  MONGODB_DB?: string;
+}
+
+function readLocalMongoConfig(): LocalMongoConfig {
+  if (process.env.NODE_ENV === 'production') {
+    return {};
+  }
+
+  try {
+    const envPath = path.join(process.cwd(), '.env.local');
+    const content = fs.readFileSync(envPath, 'utf8');
+    const config: LocalMongoConfig = {};
+
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+
+      const separatorIndex = line.indexOf('=');
+      if (separatorIndex === -1) continue;
+
+      const key = line.slice(0, separatorIndex).trim();
+      const value = line.slice(separatorIndex + 1).trim();
+
+      if (key === 'MONGODB_URI' || key === 'MONGODB_DB') {
+        config[key] = value;
+      }
+    }
+
+    return config;
+  } catch {
+    return {};
+  }
+}
+
+const localMongoConfig = readLocalMongoConfig();
+
 // MongoDB连接配置
-const MONGODB_URI = process.env.MONGODB_URI;
-const MONGODB_DB = process.env.MONGODB_DB || 'wuhancaiwu';
+const MONGODB_URI = localMongoConfig.MONGODB_URI || process.env.MONGODB_URI;
+const MONGODB_DB = localMongoConfig.MONGODB_DB || process.env.MONGODB_DB || 'wuhancaiwu';
 
 if (!MONGODB_URI) {
   throw new Error('请在环境变量中设置 MONGODB_URI');
@@ -38,6 +78,18 @@ export async function connectToDatabase(): Promise<{ client: MongoClient; db: Db
     // 缓存连接
     cachedClient = client;
     cachedDb = db;
+
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      process.env.MONGODB_DB &&
+      localMongoConfig.MONGODB_DB &&
+      process.env.MONGODB_DB !== localMongoConfig.MONGODB_DB
+    ) {
+      console.warn(
+        '⚠️ 检测到系统环境变量 MONGODB_DB 与 .env.local 不一致，开发环境已优先使用 .env.local:',
+        localMongoConfig.MONGODB_DB
+      );
+    }
 
     console.log('✅ 成功连接到MongoDB数据库:', MONGODB_DB);
     return { client, db };

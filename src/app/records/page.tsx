@@ -70,7 +70,9 @@ export default function RecordsPage() {
   // 获取登记员列表
   const fetchRegistrants = useCallback(async () => {
     try {
-      const response = await fetch('/api/registrants');
+      const response = await fetch('/api/registrants', {
+        cache: 'no-store'
+      });
       if (response.ok) {
         const data: ApiResponse<{ registrants: string[] }> = await response.json();
         if (data.success && data.data) {

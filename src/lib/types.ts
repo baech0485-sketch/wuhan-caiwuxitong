@@ -49,6 +49,25 @@ export interface Registrant {
   __v: number;
 }
 
+export interface CreateRegistrantInput {
+  name: string;
+}
+
+export interface RegistrantStatsItem {
+  name: string;
+  count: number;
+  totalAmount: number;
+  avgAmount: number;
+  incomeCount: number;
+  expenseCount: number;
+  lastTransaction?: Date | null;
+}
+
+export interface RegistrantListData {
+  registrants: string[];
+  stats: RegistrantStatsItem[];
+}
+
 // 操作历史接口
 export interface OperationHistory {
   _id?: ObjectId;

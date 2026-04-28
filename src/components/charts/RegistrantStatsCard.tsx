@@ -24,7 +24,9 @@ export default function RegistrantStatsCard() {
   useEffect(() => {
     const fetchRegistrantStats = async () => {
       try {
-        const response = await fetch('/api/registrants');
+        const response = await fetch('/api/registrants', {
+          cache: 'no-store'
+        });
         if (response.ok) {
           const data: ApiResponse<RegistrantStats> = await response.json();
           if (data.success && data.data) {
